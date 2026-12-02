@@ -1,0 +1,109 @@
+---
+import { carouselBounds } from '../utils/carouselBounds';
+import RiveMedia from './RiveMedia.astro';
+import type { RiveMediaOptions } from '../types/riveMedia';
+interface Props {
+  curvature?: number;
+  screenWidth?: number;
+  spacing?: number;
+  speed?: number;
+  autoHeight?: boolean;
+  edgeFade?: boolean;
+  items?: Array<RiveMediaOptions | undefined>;
+}
+const { curvature = 39, screenWidth = 82.5, spacing = 32, speed = 12, autoHeight = false, edgeFade = true, items = [] } = Astro.props;
+const bounds = carouselBounds(screenWidth, curvature);
+---
+<screen-carousel data-curvature={curvature} data-width={screenWidth} data-spacing={spacing} data-speed={speed} data-auto-height={autoHeight || undefined} data-no-fade={!edgeFade || undefined} data-offset={bounds.offset} style={autoHeight ? `--carousel-aspect: 400 / ${bounds.height}` : undefined} aria-hidden="true">
+  {Array.from({ length: 9 }, (_, index) => {
+    const media = items.length ? items[index % items.length] : undefined;
+    return <span class="screen">{media && <RiveMedia media={media} />}</span>;
+  })}
+</screen-carousel>
+
+<style>
+  screen-carousel {
+    display: block; position: relative; width: 100%; height: 100%; overflow: hidden; contain: layout paint;
+    /* Extra paint room for the tilted outer corners; the animation coordinates
+       still use the original content height reported by ResizeObserver. */
+    box-sizing: content-box; padding-bottom: 64px;
+    --side-fade: linear-gradient(to right, transparent 0%, rgb(0 0 0 / .03) 4%, rgb(0 0 0 / .16) 8%, rgb(0 0 0 / .45) 14%, rgb(0 0 0 / .78) 21%, rgb(0 0 0 / .96) 28%, #000 34%, #000 66%, rgb(0 0 0 / .96) 72%, rgb(0 0 0 / .78) 79%, rgb(0 0 0 / .45) 86%, rgb(0 0 0 / .16) 92%, rgb(0 0 0 / .03) 96%, transparent 100%);
+    -webkit-mask-image: var(--side-fade);
+    mask-image: var(--side-fade);
+  }
+  screen-carousel[data-auto-height] { height: auto; aspect-ratio: var(--carousel-aspect); padding-bottom: 0; }
+  screen-carousel[data-no-fade] { mask-image: none; -webkit-mask-image: none; }
+  .screen { position: absolute; top: 0; left: 0; display: block; background: #fff; border: 1px solid rgb(255 255 255 / 12%); border-radius: 8px; transform-origin: center; }
+</style>
+
+<script>
+  import { carouselOrbit } from '../utils/carouselBounds';
+  class ScreenCarousel extends HTMLElement {
+    private dispose?: () => void;
+    connectedCallback() {
+      const screens = Array.from(this.querySelectorAll<HTMLElement>('.screen'));
+      const motion = matchMedia('(prefers-reduced-motion: reduce)');
+      const curvature = Number(this.dataset.curvature);
+      const screenWidth = Number(this.dataset.width);
+      const spacing = Number(this.dataset.spacing);
+      const speed = Number(this.dataset.speed);
+      const autoHeight = this.hasAttribute('data-auto-height');
+      const offset = Number(this.dataset.offset);
+      let width = 0, height = 0, phase = 0, previous = 0, frame = 0;
+      let visible = false;
+      const draw = () => {
+        if (!width || !height) return;
+        const scale = width / 400;
+        const itemWidth = screenWidth * scale;
+        const itemHeight = itemWidth * 2;
+        const pitch = screenWidth + spacing;
+        const cycle = screens.length * pitch;
+        screens.forEach((screen, index) => {
+          const distance = ((index * pitch - phase + cycle / 2) % cycle + cycle) % cycle - cycle / 2;
+          const orbit = carouselOrbit(distance, curvature);
+          const x = orbit.x * scale;
+          const y = orbit.y * scale;
+          const angle = orbit.angle * 180 / Math.PI;
+          screen.style.width = `${itemWidth}px`;
+          screen.style.height = `${itemHeight}px`;
+          const top = autoHeight ? offset * scale - itemHeight / 2 : (height - itemHeight) / 2 - curvature * scale / 2 + height * .06;
+          screen.style.transform = `translate(${width / 2 + x - itemWidth / 2}px, ${top + y}px) rotate(${angle}deg)`;
+        });
+      };
+      const tick = (now: number) => {
+        if (previous) phase = (phase + Math.min((now - previous) / 1000, .05) * speed) % ((screenWidth + spacing) * screens.length);
+        previous = now;
+        draw();
+        frame = requestAnimationFrame(tick);
+      };
+      const sync = () => {
+        cancelAnimationFrame(frame);
+        previous = 0;
+        if (visible && !document.hidden && !motion.matches) frame = requestAnimationFrame(tick);
+        else draw();
+      };
+      const resize = new ResizeObserver(([entry]) => {
+        width = entry.contentRect.width;
+        height = entry.contentRect.height;
+        draw();
+      });
+      resize.observe(this);
+      const intersection = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; sync(); });
+      intersection.observe(this);
+      motion.addEventListener('change', sync);
+      document.addEventListener('visibilitychange', sync);
+      window.addEventListener('pageshow', sync);
+      const pause = () => { cancelAnimationFrame(frame); previous = 0; };
+      window.addEventListener('pagehide', pause);
+      this.dispose = () => {
+        pause(); resize.disconnect(); intersection.disconnect();
+        motion.removeEventListener('change', sync);
+        document.removeEventListener('visibilitychange', sync);
+        window.removeEventListener('pageshow', sync);
+        window.removeEventListener('pagehide', pause);
+      };
+    }
+    disconnectedCallback() { this.dispose?.(); }
+  }
+  if (!customElements.get('screen-carousel')) customElements.define('screen-carousel', ScreenCarousel);
+</script>

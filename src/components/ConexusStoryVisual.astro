@@ -1,0 +1,168 @@
+---
+import RiveMedia from './RiveMedia.astro';
+import type { RiveMediaOptions } from '../types/riveMedia';
+interface Props { kind: 'workflow' | 'system' | 'research' | 'product' | 'future'; media?: RiveMediaOptions; }
+const { kind, media } = Astro.props;
+const descriptions = {
+  workflow: 'An illustrative shared design file separates into feature files. A connection across the files highlights the need to keep related work visible.',
+  system: 'Illustrative interface building blocks combine into a screen. These are schematic placeholders, not shipped Conexus components.',
+  research: 'Schematic alternatives for organizing accounts: List, Membership, and Product. No survey results or statistics are represented.',
+  product: 'A placeholder banking workflow connects a task to confirmation and a useful next step. Final product screens are not shown.',
+  future: 'Future exploration: connected experiences, clearer foundations, and more thoughtful motion. These are aspirations, not shipped work.',
+};
+---
+<figure class:list={['story-visual', kind]} data-story-visual>
+  <div class="stage" role="img" aria-label={media?.label ?? descriptions[kind]}>
+    {media && <RiveMedia media={media} />}
+    {kind === 'workflow' && <>
+      <div class="shared-file"><span class="file-dot"></span><span>One shared file</span><div class="mini-grid">{Array.from({ length: 9 }, () => <i />)}</div></div>
+      <svg class="connections" viewBox="0 0 600 380" preserveAspectRatio="none" aria-hidden="true"><path d="M240 190H300V70H355M300 190H355M300 190V310H355" /><path class="cross-feature" d="M520 70H565V310H520" /></svg>
+      <div class="feature-files">{['Feature A', 'Feature B', 'Feature C'].map(label => <div class="feature-file"><span class="file-dot"></span>{label}<i /><i /></div>)}</div>
+    </>}
+    {kind === 'system' && <>
+      <div class="building-blocks"><div class="block-label">Building blocks</div><div class="token-row"><i /><i /><i /><span>Aa</span></div><div class="skeleton-field"><i /><b /></div><div class="skeleton-button" /><div class="skeleton-row"><i /><b /></div></div>
+      <span class="assembly-arrow" aria-hidden="true">↗</span>
+      <div class="assembled-screen"><div class="window-dots"><i /><i /><i /></div><div class="skeleton-heading" /><div class="skeleton-row"><i /><b /></div><div class="skeleton-row"><i /><b /></div><div class="skeleton-button" /></div>
+    </>}
+    {kind === 'research' && <div class="account-options">{['List', 'Membership', 'Product'].map((label, index) => <div class="account-option"><span>{label}</span><div class:list={['account-screen', `option-${index}`]}>{Array.from({ length: 4 }, () => <div class="account-row"><i /><b /></div>)}</div></div>)}</div>}
+    {kind === 'product' && <>
+      <div class="product-desktop"><div class="window-dots"><i /><i /><i /></div><div class="product-layout"><div class="product-sidebar">{Array.from({ length: 5 }, () => <i />)}</div><div class="product-content"><div class="skeleton-heading" /><div class="account-row"><i /><b /></div><div class="account-row"><i /><b /></div><div class="confirmation-mark">✓</div><div class="skeleton-button" /></div></div></div>
+      <div class="product-phone"><div class="phone-notch" /><div class="skeleton-heading" /><div class="confirmation-mark">✓</div><div class="skeleton-row"><i /><b /></div><div class="skeleton-button" /></div>
+      <div class="workflow-steps"><span>Task</span><i>→</i><span>Confirmation</span><i>→</i><span>What’s next?</span></div>
+    </>}
+    {kind === 'future' && <div class="future-stack"><div class="future-sheet"><span>Clearer foundations</span><div class="future-lines"><i /><i /><i /></div></div><div class="future-sheet"><span>Connected experiences</span><div class="future-orbit"><i /><i /><i /></div></div><div class="future-sheet"><span>Thoughtful motion</span><svg viewBox="0 0 300 100" aria-hidden="true"><path d="M5 80C65 80 65 15 150 15s85 65 145 65" /></svg></div></div>}
+  </div>
+</figure>
+
+<script>
+  const visuals = document.querySelectorAll<HTMLElement>('[data-story-visual]');
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(entry => entry.target.classList.toggle('is-visible', entry.isIntersecting));
+  });
+  visuals.forEach(visual => observer.observe(visual));
+  const visibility = () => visuals.forEach(visual => visual.classList.toggle('tab-hidden', document.hidden));
+  document.addEventListener('visibilitychange', visibility);
+  visibility();
+  window.addEventListener('pagehide', event => {
+    if (event.persisted) return;
+    observer.disconnect();
+    document.removeEventListener('visibilitychange', visibility);
+  });
+</script>
+
+<style>
+  .story-visual { margin: 0; min-width: 0; }
+  .stage { position: relative; min-height: 400px; border-radius: 24px; background: #1b1b1b; isolation: isolate; }
+  .stage[data-rive-ready] > :not(rive-media) { visibility: hidden; }
+  .stage > :global(rive-media) { z-index: 2; }
+  i, b { display: block; font-style: normal; }
+  .file-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #dbe470; margin-right: 8px; }
+  .workflow .stage { display: flex; align-items: center; justify-content: space-between; padding: 44px 10%; min-height: 440px; }
+  .shared-file, .feature-file { position: relative; background: #292929; border: 1px solid #444; border-radius: 12px; font-size: 12px; }
+  .shared-file { width: 35%; padding: 16px; z-index: 1; }
+  .mini-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 20px; }
+  .mini-grid i { height: 50px; border-radius: 4px; background: #555; }
+  .feature-files { display: grid; width: 34%; gap: 18px; z-index: 1; }
+  .feature-file { padding: 12px; }
+  .feature-file > i { height: 5px; margin: 12px 0 0; width: 75%; background: #555; border-radius: 3px; }
+  .feature-file > i + i { width: 50%; margin-top: 6px; }
+  .connections { position: absolute; inset: 10% 0; width: 100%; height: 80%; fill: none; stroke: #666; stroke-width: 1; }
+  .connections .cross-feature { stroke: #dbe470; stroke-dasharray: 5 7; }
+  .system .stage { background: #e5e5df; color: #252525; display: flex; align-items: center; justify-content: space-evenly; padding: clamp(24px, 5vw, 64px); gap: 20px; min-height: 480px; }
+  .building-blocks { width: 37%; display: grid; gap: 22px; }
+  .block-label { text-transform: uppercase; font-size: 10px; letter-spacing: .15em; }
+  .token-row { display: flex; align-items: center; gap: 8px; }
+  .token-row i { width: 22px; height: 22px; background: #222; border-radius: 50%; }
+  .token-row i:nth-child(2) { background: #9aa273; }
+  .token-row i:nth-child(3) { background: #c2c2b8; }
+  .token-row span { font-size: 25px; margin-left: 10px; }
+  .skeleton-field { border: 1px solid #aaa; border-radius: 8px; padding: 14px; }
+  .skeleton-field i, .skeleton-field b { height: 5px; width: 55%; background: #aaa; border-radius: 4px; }
+  .skeleton-field b { width: 80%; margin-top: 9px; }
+  .skeleton-button { height: 28px; border-radius: 7px; background: #aab381; width: 70%; }
+  .skeleton-row { display: flex; align-items: center; gap: 12px; padding: 14px 0; }
+  .skeleton-row i { width: 24px; height: 24px; border-radius: 6px; background: #777; flex-shrink: 0; }
+  .skeleton-row b { width: 65%; height: 6px; border-radius: 4px; background: #777; }
+  .assembly-arrow { font-size: 42px; font-weight: 300; color: #858579; }
+  .assembled-screen { width: 43%; padding: 22px; border: 1px solid #bbb; border-radius: 16px; background: #f6f6f1; box-shadow: 0 20px 40px #00000012; transform: rotate(-4deg); }
+  .window-dots { display: flex; gap: 5px; margin-bottom: 30px; }
+  .window-dots i { width: 5px; height: 5px; border-radius: 50%; background: #888; }
+  .skeleton-heading { width: 65%; height: 10px; margin: 12px 0 24px; border-radius: 4px; background: #888; }
+  .assembled-screen .skeleton-button { margin-top: 20px; }
+  .research .stage { display: flex; align-items: center; padding: 36px 20px; min-height: 390px; background: transparent; }
+  .account-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(10px, 2vw, 28px); width: 100%; }
+  .account-option > span { display: block; font-size: 12px; color: #aaa; margin-bottom: 16px; }
+  .account-screen { border: 1px solid #444; border-radius: 16px; background: #202020; padding: 12px; min-height: 260px; }
+  .account-row { background: #333; border-radius: 6px; padding: 12px; margin-bottom: 10px; }
+  .account-row i { width: 65%; height: 5px; background: #888; border-radius: 3px; }
+  .account-row b { width: 40%; height: 4px; background: #606060; margin-top: 8px; border-radius: 3px; }
+  .option-1 .account-row:nth-child(odd) { margin-top: 24px; }
+  .option-2 .account-row:nth-child(odd) { background: #45483c; }
+  .product .stage { min-height: 600px; padding: 60px 8% 100px; background: radial-gradient(ellipse at 65% 45%, #30382e, #1b1d1a 65%); }
+  .product-desktop { width: 80%; background: #242424; padding: 22px; border: 1px solid #555; border-radius: 18px; box-shadow: 0 30px 80px #0005; }
+  .product-layout { display: grid; grid-template-columns: 22% 1fr; gap: 30px; }
+  .product-sidebar { border-right: 1px solid #444; padding-right: 20px; }
+  .product-sidebar i { width: 80%; height: 5px; border-radius: 3px; margin-bottom: 26px; background: #555; }
+  .product-content { padding: 6px 0 12px; }
+  .product-content .skeleton-button { margin-top: 16px; }
+  .confirmation-mark { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: #dbe470; color: #242424; font-size: 20px; margin: 24px 0; }
+  .product-phone { position: absolute; width: 22%; min-width: 130px; right: 7%; bottom: 100px; background: #303030; padding: 20px; border: 3px solid #666; border-radius: 28px; transform: rotate(5deg); box-shadow: 0 20px 60px #0006; }
+  .phone-notch { width: 40%; height: 5px; border-radius: 5px; margin: 0 auto 30px; background: #666; }
+  .product-phone .skeleton-heading { width: 85%; }
+  .product-phone .skeleton-button { width: 100%; }
+  .workflow-steps { display: flex; align-items: center; justify-content: center; gap: 18px; position: absolute; bottom: 32px; left: 16px; right: 16px; font-size: 13px; }
+  .workflow-steps i { color: #888; }
+  .workflow-steps span:last-child { color: #dbe470; }
+  .future .stage { background: transparent; min-height: 420px; display: grid; place-items: center; padding: 40px 28px; }
+  .future-stack { width: 80%; position: relative; padding: 36px 0; }
+  .future-sheet { position: relative; padding: 24px; border: 1px solid #555; border-radius: 16px; background: #1b1b1b; min-height: 150px; transform: rotate(-5deg) translateX(-22px); }
+  .future-sheet + .future-sheet { margin-top: -75px; transform: rotate(4deg) translateX(26px); }
+  .future-sheet:last-child { transform: rotate(-2deg); }
+  .future-sheet span { font-size: 12px; color: #ccc; }
+  .future-lines { display: flex; gap: 8px; margin-top: 24px; }
+  .future-lines i { width: 28px; height: 28px; border-radius: 6px; background: #555; }
+  .future-orbit { display: flex; gap: 24px; justify-content: center; margin-top: 18px; }
+  .future-orbit i { width: 24px; height: 24px; border: 1px solid #dbe470; border-radius: 50%; }
+  .future-sheet svg { width: 100%; height: 70px; fill: none; stroke: #dbe470; stroke-width: 1.5; }
+  @keyframes file-focus { 0%, 100% { border-color: #444; } 50% { border-color: #dbe470; } }
+  @keyframes connect { to { stroke-dashoffset: -48; } }
+  @keyframes next-step { 0%, 30%, 100% { opacity: .45; } 55%, 80% { opacity: 1; } }
+  @media (prefers-reduced-motion: no-preference) {
+    .feature-file { animation: file-focus 7s ease-in-out infinite; }
+    .feature-file:nth-child(2) { animation-delay: 1s; }
+    .feature-file:nth-child(3) { animation-delay: 2s; }
+    .cross-feature { animation: connect 5s linear infinite; }
+    .workflow-steps span:last-child { animation: next-step 5s ease-in-out infinite; }
+    .story-visual:not(.is-visible) *, .story-visual.tab-hidden * { animation-play-state: paused !important; }
+  }
+  @media (max-width: 600px) {
+    .stage { border-radius: 16px; }
+    .workflow .stage { min-height: 350px; padding: 30px 7%; }
+    .shared-file { padding: 10px; width: 37%; font-size: 10px; }
+    .mini-grid { gap: 4px; margin-top: 12px; }
+    .mini-grid i { height: 25px; }
+    .feature-files { width: 37%; gap: 12px; }
+    .feature-file { font-size: 10px; padding: 9px; }
+    .system .stage { min-height: 350px; padding: 24px 16px; gap: 10px; }
+    .building-blocks { width: 40%; gap: 16px; }
+    .assembled-screen { padding: 12px; width: 46%; }
+    .assembly-arrow { font-size: 25px; }
+    .token-row { gap: 5px; }
+    .token-row i { width: 14px; height: 14px; }
+    .token-row span { font-size: 18px; margin-left: 2px; }
+    .research .stage { padding: 16px 0; min-height: 300px; }
+    .account-screen { padding: 7px; min-height: 220px; border-radius: 10px; }
+    .account-row { padding: 9px; }
+    .product .stage { min-height: 430px; padding: 36px 16px 100px; }
+    .product-desktop { width: 88%; padding: 14px; }
+    .product-layout { gap: 12px; grid-template-columns: 16% 1fr; }
+    .product-sidebar { padding-right: 8px; }
+    .product-content .confirmation-mark { display: none; }
+    .product-phone { right: 16px; width: 30%; min-width: 100px; padding: 14px; bottom: 90px; border-radius: 20px; }
+    .product-phone .skeleton-row { display: none; }
+    .workflow-steps { font-size: 11px; gap: 10px; bottom: 24px; }
+    .future .stage { padding: 24px 12px; min-height: 360px; }
+    .future-stack { width: 85%; }
+    .future-sheet { padding: 18px; }
+  }
+</style>

@@ -1,0 +1,73 @@
+<script>
+  import { letterDropFrames } from '../utils/letterDrop';
+  const title = document.querySelector<HTMLElement>('.hero-title');
+  const word = title?.querySelector<HTMLElement>('.hero-accent');
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+  const activation = (window as Window & { navigation?: { activation?: { navigationType?: string } } }).navigation?.activation;
+  const historyNavigation = navigation?.type === 'back_forward' || activation?.navigationType === 'traverse';
+  if (title && word && !word.hasAttribute('data-drop-initialized') && !historyNavigation && !motion.matches && typeof word.animate === 'function') {
+    word.setAttribute('data-drop-initialized', '');
+    word.dataset.dropState = 'pending';
+    title.setAttribute('aria-label', 'Digital banking simplified.');
+    title.querySelectorAll(':scope > span').forEach(line => line.setAttribute('aria-hidden', 'true'));
+    const letters = Array.from(word.textContent ?? '', text => {
+      const letter = document.createElement('span');
+      letter.className = 'drop-letter';
+      letter.textContent = text;
+      letter.style.opacity = '0';
+      return letter;
+    });
+    word.replaceChildren(...letters);
+    let animations: Animation[] = [];
+    let started = false, done = false, ready = false, visible = false;
+    const finish = () => {
+      done = true;
+      word.dataset.dropState = 'complete';
+      animations.forEach(animation => animation.cancel());
+      letters.forEach(letter => { letter.style.opacity = ''; });
+      observer.disconnect();
+    };
+    const sync = () => {
+      if (done) return;
+      if (motion.matches) { finish(); return; }
+      const shouldPlay = ready && visible && !document.hidden;
+      if (shouldPlay && !started) {
+        started = true;
+        word.dataset.dropState = 'running';
+        const regular = letterDropFrames();
+        const period = letterDropFrames({ restitution: .72, bounces: 6 });
+        animations = letters.map((letter, index) => {
+          const { keyframes, duration } = letter.textContent === '.' ? period : regular;
+          return letter.animate(keyframes, {
+            duration, delay: index * 20, easing: 'linear', fill: 'both',
+          });
+        });
+        Promise.all(animations.map(animation => animation.finished)).then(finish).catch(() => {});
+      }
+      animations.forEach(animation => {
+        // play() restarts finished animations. The letters finish before the
+        // longer-bouncing period, so visibility updates must leave them alone.
+        if (animation.playState === 'finished') return;
+        if (shouldPlay && animation.playState === 'paused') animation.play();
+        else if (!shouldPlay && animation.playState === 'running') animation.pause();
+      });
+    };
+    const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; sync(); }, { threshold: .15 });
+    observer.observe(title);
+    document.fonts.ready.then(() => { ready = true; sync(); });
+    motion.addEventListener('change', sync);
+    document.addEventListener('visibilitychange', sync);
+    window.addEventListener('pagehide', () => {
+      finish();
+      motion.removeEventListener('change', sync);
+      document.removeEventListener('visibilitychange', sync);
+    }, { once: true });
+  }
+</script>
+<style is:global>
+  .drop-letter { display: inline-block; position: relative; }
+  @media (prefers-reduced-motion: reduce) {
+    .drop-letter { opacity: 1 !important; transform: none !important; }
+  }
+</style>

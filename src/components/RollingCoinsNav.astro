@@ -1,0 +1,104 @@
+---
+import { wavePaths, initialCoins, wavePoint, COIN_RADIUS, WAVE_WIDTH, WAVE_HEIGHT } from '../utils/rollingWave';
+import coinArtwork from '../assets/conexus-coin.png?url';
+const paths = wavePaths();
+---
+<rolling-coins-nav aria-hidden="true" style={`--coin-width: ${COIN_RADIUS * 2 / WAVE_WIDTH * 100}%`}>
+  <div class="rolling-stage">
+    <svg class="rolling-waves" data-waves viewBox="-191 0 955 104" preserveAspectRatio="none" fill="#DBE470" xmlns="http://www.w3.org/2000/svg">
+      <path d={paths.top} /><path d={paths.bottom} />
+    </svg>
+    {initialCoins().map(coin => <img class="rolling-coin" data-coin src={coinArtwork} alt="" width="100" height="100" draggable="false"
+      style={`left:${coin.position / WAVE_WIDTH * 100}%;top:${wavePoint(coin.position).y / WAVE_HEIGHT * 100}%;transform:translate(-50%,-50%) rotate(${coin.rotation * 180 / Math.PI}deg)`} />)}
+  </div>
+</rolling-coins-nav>
+
+<script>
+  import { initialCoins, stepCoins, wavePoint, WAVE_LENGTH, WAVE_SPEED, WAVE_WIDTH } from '../utils/rollingWave';
+
+  class RollingCoinsNav extends HTMLElement {
+    private dispose?: () => void;
+    connectedCallback() {
+      const waves = this.querySelector<SVGSVGElement>('[data-waves]')!;
+      const elements = Array.from(this.querySelectorAll<HTMLImageElement>('[data-coin]'));
+      const coins = initialCoins();
+      const initial = coins.map(coin => ({ x: coin.position, y: wavePoint(coin.position).y }));
+      const motion = matchMedia('(prefers-reduced-motion: reduce)');
+      let gsap: (typeof import('gsap'))['gsap'] | undefined;
+      let loading = false, disposed = false;
+      let shift = 0, visible = false, running = false, scale = this.clientWidth / WAVE_WIDTH;
+      const render = () => {
+        waves.style.transform = `translate3d(${(-shift % WAVE_LENGTH) * scale}px,0,0)`;
+        coins.forEach((coin, index) => {
+          const { y } = wavePoint(coin.position + shift);
+          const dx = (coin.position - initial[index].x) * scale;
+          const dy = (y - initial[index].y) * scale;
+          elements[index].style.transform = `translate3d(${dx.toFixed(3)}px,${dy.toFixed(3)}px,0) translate(-50%,-50%) rotate(${(coin.rotation * 180 / Math.PI).toFixed(3)}deg)`;
+        });
+      };
+      const tick = (_time: number, delta: number) => {
+        let remaining = Math.min(delta / 1000, .05) * 2.25;
+        while (remaining > 0) {
+          const step = Math.min(remaining, 1 / 120);
+          shift += WAVE_SPEED * step;
+          stepCoins(coins, shift, step);
+          remaining -= step;
+        }
+        render();
+      };
+      const load = async () => {
+        if (loading || gsap || disposed) return;
+        loading = true;
+        try {
+          const module = await import('gsap');
+          if (disposed) return;
+          gsap = module.gsap;
+          sync();
+        } catch (error) {
+          console.warn('Coin animation unavailable; retaining its still artwork.', error);
+        }
+      };
+      const sync = () => {
+        const shouldRun = visible && !document.hidden && !motion.matches;
+        if (shouldRun && !gsap) { void load(); return; }
+        if (shouldRun === running) return;
+        running = shouldRun;
+        this.classList.toggle('is-running', running);
+        if (running) gsap?.ticker.add(tick);
+        else gsap?.ticker.remove(tick);
+      };
+      const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; sync(); });
+      observer.observe(this);
+      const resize = new ResizeObserver(([entry]) => { scale = entry.contentRect.width / WAVE_WIDTH; render(); });
+      resize.observe(this);
+      motion.addEventListener('change', sync);
+      document.addEventListener('visibilitychange', sync);
+      const pause = () => {
+        gsap?.ticker.remove(tick);
+        running = false;
+        this.classList.remove('is-running');
+      };
+      window.addEventListener('pagehide', pause);
+      window.addEventListener('pageshow', sync);
+      render();
+      this.dispose = () => {
+        disposed = true;
+        pause(); observer.disconnect(); resize.disconnect();
+        motion.removeEventListener('change', sync);
+        document.removeEventListener('visibilitychange', sync);
+        window.removeEventListener('pagehide', pause);
+        window.removeEventListener('pageshow', sync);
+      };
+    }
+    disconnectedCallback() { this.dispose?.(); }
+  }
+  if (!customElements.get('rolling-coins-nav')) customElements.define('rolling-coins-nav', RollingCoinsNav);
+</script>
+
+<style>
+  rolling-coins-nav { display: block; width: 100%; overflow: hidden; border-radius: inherit; }
+  .rolling-stage { position: relative; width: 100%; aspect-ratio: 382 / 104; overflow: hidden; background: #292929; border-radius: inherit; }
+  .rolling-waves { position: absolute; left: -50%; top: 0; width: 250%; height: 100%; max-width: none; pointer-events: none; }
+  .rolling-coin { position: absolute; display: block; width: var(--coin-width); height: auto; aspect-ratio: 1; max-width: none; pointer-events: none; }
+  .is-running .rolling-waves, .is-running .rolling-coin { will-change: transform; }
+</style>

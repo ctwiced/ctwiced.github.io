@@ -1,0 +1,22 @@
+---
+import linkedInIcon from '../assets/linkedin.svg?url';
+import githubIcon from '../assets/github.svg?url';
+const links = [
+  { label: 'LinkedIn', url: 'https://www.linkedin.com/in/chris-cooper-07485959/', icon: linkedInIcon },
+  { label: 'GitHub', url: 'https://github.com/ctwiced', icon: githubIcon },
+];
+---
+<div class="social-links" aria-label="Contact links">
+  {links.map(link => (
+    <a href={link.url} aria-label={link.label}>
+      <img src={link.icon} alt="" width="18" height="18" />
+    </a>
+  ))}
+</div>
+<style>
+  .social-links { display: flex; justify-content: flex-start; gap: 4px; margin-top: 32px; margin-left: -13px; color: #ffffff; }
+  a { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; color: inherit; }
+  a:hover { background: rgb(255 255 255 / 10%); }
+  a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+  img { display: block; width: 18px; height: 18px; object-fit: contain; }
+</style>

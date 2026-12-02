@@ -9,6 +9,7 @@ const embedUrl = `${bookingUrl}?hide_event_type_details=1&text_color=121212&prim
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#121212" />
     <title>Let’s chat — Chris</title>
   </head>
   <body>
@@ -31,16 +32,16 @@ const embedUrl = `${bookingUrl}?hide_event_type_details=1&text_color=121212&prim
 </html>
 
 <style is:global>
-  :root { font-family: 'Inter Variable', sans-serif; background: #ffffff; color: #121212; }
+  :root { font-family: 'Inter Variable', sans-serif; background: #121212; color: #ffffff; color-scheme: dark; }
   body { margin: 0; line-height: 1.5; }
   main { width: min(calc(100% - 48px), 780px); margin: 0 auto; padding: 48px 0 64px; }
   h1 { margin: 24px 0 8px; font-size: clamp(32px, 5vw, 44px); letter-spacing: -.035em; line-height: 1.15; }
   p { margin: 0; }
   a { color: inherit; text-underline-offset: .18em; }
   .back-link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; text-decoration: none; }
-  .back-link:hover { color: #555555; }
+  .back-link:hover { color: #ffffff; }
   a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
-  .calendly-inline-widget { width: 100%; height: 700px; margin-top: 24px; }
+  .calendly-inline-widget { width: 100%; height: 850px; margin-top: 24px; }
   .booking-fallback { margin-top: 16px; font-size: 14px; }
   @media (max-width: 367px) { main { width: 100%; } header, .booking-fallback { margin-inline: 24px; } }
 </style>

@@ -1,0 +1,128 @@
+---
+import type { RiveMediaOptions } from '../types/riveMedia';
+interface Props { media: RiveMediaOptions; }
+const { media } = Astro.props;
+---
+<rive-media data-options={JSON.stringify(media)} aria-hidden="true"><canvas></canvas></rive-media>
+
+<style>
+  rive-media { display: block; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; opacity: 0; }
+  rive-media[data-ready] canvas { opacity: 1; }
+</style>
+
+<script>
+  import type { Rive } from '@rive-app/canvas';
+  import type { RiveMediaOptions } from '../types/riveMedia';
+  import { acquireRiveFile, getRiveRuntime } from '../utils/riveRuntime';
+
+  class RiveMedia extends HTMLElement {
+    private dispose?: () => void;
+    connectedCallback() {
+      const options: RiveMediaOptions = JSON.parse(this.dataset.options!);
+      const canvas = this.querySelector('canvas')!;
+      const motion = matchMedia('(prefers-reduced-motion: reduce)');
+      let player: Rive | undefined;
+      let release: (() => void) | undefined;
+      let disposed = false, loading = false, ready = false, visible = false, finished = false;
+      let activeName: string | undefined, animation: string | undefined, endTime = 0;
+      const finish = () => {
+        finished = true;
+        player?.pause();
+        if (animation) player?.scrub(animation, endTime);
+      };
+      const sync = () => {
+        if (!player || !ready) return;
+        if (motion.matches) {
+          player.pause();
+          if (animation) player.scrub(animation, options.reducedMotionTime ?? 0);
+        } else if (finished) {
+          player.pause();
+          if (animation) player.scrub(animation, endTime);
+        } else if (visible && !document.hidden) player.play(activeName);
+        else player.pause();
+      };
+      const load = async () => {
+        if (loading || disposed) return;
+        loading = true;
+        try {
+          const rive = await getRiveRuntime();
+          if (disposed) return;
+          const asset = await acquireRiveFile(options.src);
+          release = asset.release;
+          if (disposed) { release(); return; }
+          player = new rive.Rive({
+            riveFile: asset.file, canvas, artboard: options.artboard,
+            animations: options.stateMachine ? undefined : options.animation,
+            stateMachine: options.stateMachine, autoplay: false,
+            layout: new rive.Layout({ fit: options.fit === 'cover' ? rive.Fit.Cover : rive.Fit.Contain, alignment: rive.Alignment.Center }),
+            onLoad: () => {
+              if (disposed || !player) return;
+              animation = options.stateMachine ? undefined : options.animation ?? player.animationNames[0];
+              activeName = options.stateMachine ?? animation;
+              if (animation) {
+                const file = asset.file.getInstance();
+                const artboard = options.artboard ? file.artboardByName(options.artboard) : file.defaultArtboard();
+                if (artboard) {
+                  const timeline = artboard.animationByName(animation) as { duration: number; fps: number; workEnd: number; enableWorkArea: boolean } | null;
+                  if (timeline) endTime = Math.max(0, (timeline.enableWorkArea ? timeline.workEnd : timeline.duration) - .01) / timeline.fps;
+                  artboard.delete();
+                }
+              }
+              ready = true;
+              player.resizeDrawingSurfaceToCanvas(Math.min(devicePixelRatio || 1, 2));
+              this.setAttribute('data-ready', '');
+              this.parentElement?.setAttribute('data-rive-ready', '');
+              sync();
+            },
+            onLoop: () => { if (options.playback === 'once' && animation) finish(); },
+            onStop: () => {
+              if (disposed || !animation) return;
+              if (options.playback === 'once') finish();
+              else if (options.playback === 'loop' && visible && !document.hidden && !motion.matches) {
+                player?.scrub(animation, 0);
+                player?.play(animation);
+              }
+            },
+            onLoadError: () => {
+              this.removeAttribute('data-ready');
+              this.parentElement?.removeAttribute('data-rive-ready');
+            },
+          });
+        } catch (error) {
+          console.warn('Rive media unavailable; keeping its placeholder.', options.src, error);
+          player?.cleanup(); release?.();
+        }
+      };
+      const intersection = new IntersectionObserver(([entry]) => {
+        visible = entry.isIntersecting;
+        if (visible) void load();
+        sync();
+      });
+      intersection.observe(this);
+      const resize = new ResizeObserver(() => {
+        if (ready) player?.resizeDrawingSurfaceToCanvas(Math.min(devicePixelRatio || 1, 2));
+      });
+      resize.observe(this);
+      motion.addEventListener('change', sync);
+      document.addEventListener('visibilitychange', sync);
+      const pageHide = (event: PageTransitionEvent) => { if (event.persisted) player?.pause(); else this.dispose?.(); };
+      window.addEventListener('pagehide', pageHide);
+      window.addEventListener('pageshow', sync);
+      this.dispose = () => {
+        if (disposed) return;
+        disposed = true;
+        intersection.disconnect(); resize.disconnect();
+        motion.removeEventListener('change', sync);
+        document.removeEventListener('visibilitychange', sync);
+        window.removeEventListener('pagehide', pageHide);
+        window.removeEventListener('pageshow', sync);
+        player?.cleanup(); release?.();
+        this.removeAttribute('data-ready');
+        this.parentElement?.removeAttribute('data-rive-ready');
+      };
+    }
+    disconnectedCallback() { this.dispose?.(); }
+  }
+  if (!customElements.get('rive-media')) customElements.define('rive-media', RiveMedia);
+</script>
