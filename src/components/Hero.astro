@@ -12,7 +12,7 @@ import heroSource from '../assets/chris_hero_dark.riv?url';
 </header>
 
 <script>
-  import { Rive, RiveFile, RuntimeLoader, Layout, Fit, Alignment } from '@rive-app/canvas';
+  import { Rive, RuntimeLoader, Layout, Fit, Alignment } from '@rive-app/canvas';
   import wasmUrl from '@rive-app/canvas/rive.wasm?url';
 
   async function initializeHero() {
@@ -27,35 +27,19 @@ import heroSource from '../assets/chris_hero_dark.riv?url';
     let leaving = false;
     const markLeaving = () => { leaving = true; };
     window.addEventListener('pagehide', markLeaving, { once: true });
+    const timings: Record<string, number> = { moduleReady: Math.round(performance.now()) };
+    const showTimings = new URLSearchParams(location.search).has('hero-timing');
+    const record = (stage: string) => { timings[stage] = Math.round(performance.now()); };
     RuntimeLoader.setWasmUrl(wasmUrl);
     try {
       const [buffer] = await Promise.all([
         fetch(container.dataset.src!).then(response => {
           if (!response.ok) throw new Error('Unable to load hero');
-          return response.arrayBuffer();
+          return response.arrayBuffer().then(buffer => { record('fileDownloaded'); return buffer; });
         }),
-        RuntimeLoader.awaitInstance(),
+        RuntimeLoader.awaitInstance().then(runtime => { record('runtimeReady'); return runtime; }),
       ]);
-      const sharedFile = new RiveFile({ buffer });
-      await sharedFile.init();
-      const file = sharedFile.getInstance();
-      if (!file) throw new Error('Rive could not decode the hero export');
-      const artboard = file.defaultArtboard();
-      if (!artboard || artboard.animationCount() === 0) {
-        artboard?.delete();
-        sharedFile.cleanup();
-        throw new Error('The default Rive artboard has no animation timeline');
-      }
-      const animation = artboard.animationByIndex(0) as ReturnType<typeof artboard.animationByIndex> & {
-        duration: number;
-        fps: number;
-        workEnd: number;
-        enableWorkArea: boolean;
-      };
-      const animationName = animation.name;
-      const lastFrame = animation.enableWorkArea ? animation.workEnd : animation.duration;
-      const endTime = Math.max(0, lastFrame - 0.01) / animation.fps;
-      artboard.delete();
+      let animationName = '';
       let finished = false, disposed = false;
       const resize = () => {
         const ratio = Math.min(window.devicePixelRatio || 1, 2);
@@ -64,16 +48,26 @@ import heroSource from '../assets/chris_hero_dark.riv?url';
         if (canvas.width !== width || canvas.height !== height) player.resizeDrawingSurfaceToCanvas(ratio);
       };
       const player = new Rive({
-        riveFile: sharedFile, canvas, animations: animationName, autoplay: false,
+        buffer, canvas, autoplay: false,
         layout: new Layout({ fit: Fit.Contain, alignment: Alignment.TopLeft }),
         onLoad() {
+          record('playerReady');
+          animationName = player.animationNames[0];
           resize();
-          if (motion.matches) finish();
-          else player.scrub(animationName, 0);
+          if (motion.matches) player.pause();
           player.drawFrame();
           requestAnimationFrame(() => {
             if (disposed || leaving) return;
             container.classList.add('loaded');
+            record('canvasShown');
+            performance.mark('hero-canvas-shown');
+            if (showTimings) {
+              const output = document.createElement('output');
+              output.style.cssText = 'position:fixed;bottom:12px;left:12px;z-index:9999;background:#222;color:white;padding:12px;font:12px/1.5 monospace;white-space:pre';
+              output.textContent = 'Hero startup (ms from navigation)\n' + Object.entries(timings).map(([stage, time]) => stage + ': ' + time).join('\n');
+              document.body.append(output);
+              console.table(timings);
+            }
             if (!motion.matches && !document.hidden) player.play(animationName);
           });
         },
@@ -85,7 +79,7 @@ import heroSource from '../assets/chris_hero_dark.riv?url';
         if (disposed) return;
         finished = true;
         player.pause(animationName);
-        player.scrub(animationName, endTime);
+
         releaseSupportingMotion();
       }
       const observer = new ResizeObserver(resize);
@@ -118,7 +112,7 @@ import heroSource from '../assets/chris_hero_dark.riv?url';
         window.removeEventListener('pageshow', restore);
         window.removeEventListener('pagehide', hide);
         player.cleanup();
-        sharedFile.cleanup();
+
       };
       document.addEventListener('visibilitychange', visibility);
       window.addEventListener('pageshow', restore);
