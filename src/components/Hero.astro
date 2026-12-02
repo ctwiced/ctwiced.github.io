@@ -58,10 +58,10 @@ import heroSource from '../assets/chris_hero_dark.riv?url';
       artboard.delete();
       let finished = false, disposed = false;
       const resize = () => {
-        const ratio = window.devicePixelRatio || 1;
+        const ratio = Math.min(window.devicePixelRatio || 1, 2);
         const width = Math.round(canvas.clientWidth * ratio);
         const height = Math.round(canvas.clientHeight * ratio);
-        if (canvas.width !== width || canvas.height !== height) player.resizeDrawingSurfaceToCanvas();
+        if (canvas.width !== width || canvas.height !== height) player.resizeDrawingSurfaceToCanvas(ratio);
       };
       const player = new Rive({
         riveFile: sharedFile, canvas, animations: animationName, autoplay: false,
@@ -71,11 +71,11 @@ import heroSource from '../assets/chris_hero_dark.riv?url';
           if (motion.matches) finish();
           else player.scrub(animationName, 0);
           player.drawFrame();
-          requestAnimationFrame(() => requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
             if (disposed || leaving) return;
             container.classList.add('loaded');
             if (!motion.matches && !document.hidden) player.play(animationName);
-          }));
+          });
         },
         onLoop() { finish(); },
         onStop() { finish(); },
