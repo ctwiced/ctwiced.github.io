@@ -1,5 +1,6 @@
 ---
 import heroWasmUrl from '@rive-app/canvas/rive.wasm?url';
+import posterSource from '../assets/chris_hero_poster.png?url';
 import heroSource from '../assets/chris_hero_dark.riv?url';
 ---
 <link rel="preload" href={heroSource} as="fetch" crossorigin="anonymous" />
@@ -7,12 +8,13 @@ import heroSource from '../assets/chris_hero_dark.riv?url';
 <header class="hero">
   <h1 style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap">Chris — Product designer</h1>
   <div class="animation" data-src={heroSource} style="position:relative;width:min(390px,calc(50vw - 28px));height:min(205.833333px,calc(26.388889vw - 14.777778px));flex-shrink:0">
+    <img class="hero-poster" src={posterSource} alt="" width="390" height="206" fetchpriority="high" />
     <canvas class="animated-hero" aria-hidden="true"></canvas>
   </div>
 </header>
 
 <script>
-  import { Rive, RuntimeLoader, Layout, Fit, Alignment } from '@rive-app/canvas';
+  import { Rive, RiveFile, RuntimeLoader, Layout, Fit, Alignment } from '@rive-app/canvas';
   import wasmUrl from '@rive-app/canvas/rive.wasm?url';
 
   async function initializeHero() {
@@ -27,19 +29,29 @@ import heroSource from '../assets/chris_hero_dark.riv?url';
     let leaving = false;
     const markLeaving = () => { leaving = true; };
     window.addEventListener('pagehide', markLeaving, { once: true });
-    const timings: Record<string, number> = { moduleReady: Math.round(performance.now()) };
-    const showTimings = new URLSearchParams(location.search).has('hero-timing');
-    const record = (stage: string) => { timings[stage] = Math.round(performance.now()); };
     RuntimeLoader.setWasmUrl(wasmUrl);
     try {
       const [buffer] = await Promise.all([
         fetch(container.dataset.src!).then(response => {
           if (!response.ok) throw new Error('Unable to load hero');
-          return response.arrayBuffer().then(buffer => { record('fileDownloaded'); return buffer; });
+          return response.arrayBuffer();
         }),
-        RuntimeLoader.awaitInstance().then(runtime => { record('runtimeReady'); return runtime; }),
+        RuntimeLoader.awaitInstance(),
       ]);
-      let animationName = '';
+      const sharedFile = new RiveFile({ buffer });
+      await sharedFile.init();
+      const artboard = sharedFile.getInstance()?.defaultArtboard();
+      if (!artboard || !artboard.animationCount()) {
+        artboard?.delete();
+        sharedFile.cleanup();
+        throw new Error('Hero export has no animation');
+      }
+      const timeline = artboard.animationByIndex(0) as ReturnType<typeof artboard.animationByIndex> & {
+        duration: number; fps: number; workEnd: number; enableWorkArea: boolean;
+      };
+      const animationName = timeline.name;
+      const endTime = Math.max(0, (timeline.enableWorkArea ? timeline.workEnd : timeline.duration) - 0.01) / timeline.fps;
+      artboard.delete();
       let finished = false, disposed = false;
       const resize = () => {
         const ratio = Math.min(window.devicePixelRatio || 1, 2);
@@ -48,26 +60,16 @@ import heroSource from '../assets/chris_hero_dark.riv?url';
         if (canvas.width !== width || canvas.height !== height) player.resizeDrawingSurfaceToCanvas(ratio);
       };
       const player = new Rive({
-        buffer, canvas, autoplay: false,
+        riveFile: sharedFile, canvas, animations: animationName, autoplay: false,
         layout: new Layout({ fit: Fit.Contain, alignment: Alignment.TopLeft }),
         onLoad() {
-          record('playerReady');
-          animationName = player.animationNames[0];
           resize();
-          if (motion.matches) player.pause();
+          if (motion.matches) finish();
+          else player.scrub(animationName, 0);
           player.drawFrame();
           requestAnimationFrame(() => {
             if (disposed || leaving) return;
             container.classList.add('loaded');
-            record('canvasShown');
-            performance.mark('hero-canvas-shown');
-            if (showTimings) {
-              const output = document.createElement('output');
-              output.style.cssText = 'position:fixed;bottom:12px;left:12px;z-index:9999;background:#222;color:white;padding:12px;font:12px/1.5 monospace;white-space:pre';
-              output.textContent = 'Hero startup (ms from navigation)\n' + Object.entries(timings).map(([stage, time]) => stage + ': ' + time).join('\n');
-              document.body.append(output);
-              console.table(timings);
-            }
             if (!motion.matches && !document.hidden) player.play(animationName);
           });
         },
@@ -79,8 +81,10 @@ import heroSource from '../assets/chris_hero_dark.riv?url';
         if (disposed) return;
         finished = true;
         player.pause(animationName);
-
+        player.scrub(animationName, endTime);
+        player.drawFrame();
         releaseSupportingMotion();
+
       }
       const observer = new ResizeObserver(resize);
       observer.observe(container);
@@ -112,7 +116,7 @@ import heroSource from '../assets/chris_hero_dark.riv?url';
         window.removeEventListener('pageshow', restore);
         window.removeEventListener('pagehide', hide);
         player.cleanup();
-
+        sharedFile.cleanup();
       };
       document.addEventListener('visibilitychange', visibility);
       window.addEventListener('pageshow', restore);
@@ -129,6 +133,8 @@ import heroSource from '../assets/chris_hero_dark.riv?url';
   .hero { max-width: 520px; margin: auto; text-align: left; padding: 64px 0 var(--section-gap); }
   .animation { --hero-width: min(390px, calc(50vw - var(--page-gutter))); position: relative; width: var(--hero-width); height: calc(var(--hero-width) * 76 / 144); aspect-ratio: 144 / 76; }
   canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; opacity: 0; }
+  .hero-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; }
+  .loaded .hero-poster { visibility: hidden; }
   .loaded .animated-hero { opacity: 1; }
   @media (max-width: 600px) { .hero { max-width: 360px; padding-top: 40px; } }
 </style>
