@@ -1,6 +1,6 @@
 ---
 import heroWasmUrl from '@rive-app/canvas/rive.wasm?url';
-const heroSource = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/chris_hero.riv`;
+import heroSource from '../assets/chris_hero_dark.riv?url';
 ---
 <link rel="preload" href={heroSource} as="fetch" crossorigin="anonymous" />
 <link rel="preload" href={heroWasmUrl} as="fetch" crossorigin="anonymous" />
