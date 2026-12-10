@@ -1,5 +1,4 @@
 ---
-import '@fontsource-variable/inter';
 import ScreenCarousel from '../components/ScreenCarousel.astro';
 const home = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/conexus/1/`;
 ---
@@ -29,7 +28,7 @@ const home = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/conexus/1/`;
   </body>
 </html>
 <style is:global>
-  :root { background: #121212; color: #fff; font-family: 'Inter Variable', sans-serif; color-scheme: dark; -webkit-font-smoothing: antialiased; }
+  :root { background: #121212; color: #fff; font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color-scheme: dark; -webkit-font-smoothing: antialiased; }
   * { box-sizing: border-box; }
   body { margin: 0; }
   .fade-comparison { width: min(calc(100% - 32px), 1040px); margin: 32px auto 64px; }

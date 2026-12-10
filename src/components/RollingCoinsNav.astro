@@ -14,6 +14,7 @@ const paths = wavePaths();
 </rolling-coins-nav>
 
 <script>
+  import { gsap } from 'gsap';
   import { initialCoins, stepCoins, wavePoint, WAVE_LENGTH, WAVE_SPEED, WAVE_WIDTH } from '../utils/rollingWave';
 
   class RollingCoinsNav extends HTMLElement {
@@ -24,9 +25,9 @@ const paths = wavePaths();
       const coins = initialCoins();
       const initial = coins.map(coin => ({ x: coin.position, y: wavePoint(coin.position).y }));
       const motion = matchMedia('(prefers-reduced-motion: reduce)');
-      let gsap: (typeof import('gsap'))['gsap'] | undefined;
-      let loading = false, disposed = false;
-      let shift = 0, visible = false, running = false, scale = this.clientWidth / WAVE_WIDTH;
+      const bounds = this.getBoundingClientRect();
+      let visible = bounds.bottom > 0 && bounds.top < window.innerHeight;
+      let shift = 0, running = false, scale = this.clientWidth / WAVE_WIDTH;
       const render = () => {
         waves.style.transform = `translate3d(${(-shift % WAVE_LENGTH) * scale}px,0,0)`;
         coins.forEach((coin, index) => {
@@ -46,26 +47,13 @@ const paths = wavePaths();
         }
         render();
       };
-      const load = async () => {
-        if (loading || gsap || disposed) return;
-        loading = true;
-        try {
-          const module = await import('gsap');
-          if (disposed) return;
-          gsap = module.gsap;
-          sync();
-        } catch (error) {
-          console.warn('Coin animation unavailable; retaining its still artwork.', error);
-        }
-      };
       const sync = () => {
         const shouldRun = visible && !document.hidden && !motion.matches;
-        if (shouldRun && !gsap) { void load(); return; }
         if (shouldRun === running) return;
         running = shouldRun;
         this.classList.toggle('is-running', running);
-        if (running) gsap?.ticker.add(tick);
-        else gsap?.ticker.remove(tick);
+        if (running) gsap.ticker.add(tick);
+        else gsap.ticker.remove(tick);
       };
       const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; sync(); });
       observer.observe(this);
@@ -74,15 +62,15 @@ const paths = wavePaths();
       motion.addEventListener('change', sync);
       document.addEventListener('visibilitychange', sync);
       const pause = () => {
-        gsap?.ticker.remove(tick);
+        gsap.ticker.remove(tick);
         running = false;
         this.classList.remove('is-running');
       };
       window.addEventListener('pagehide', pause);
       window.addEventListener('pageshow', sync);
       render();
+      sync();
       this.dispose = () => {
-        disposed = true;
         pause(); observer.disconnect(); resize.disconnect();
         motion.removeEventListener('change', sync);
         document.removeEventListener('visibilitychange', sync);

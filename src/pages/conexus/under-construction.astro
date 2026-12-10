@@ -1,0 +1,53 @@
+---
+const home = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/`;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#121212" />
+    <title>Work in progress — Chris</title>
+  </head>
+  <body>
+    <main>
+      <div class="construction" aria-hidden="true">
+        <div class="shadow"></div>
+        <div class="cone">
+          <div class="cone-body"><div class="eyes"><i></i><i></i></div><div class="smile"></div></div>
+          <div class="base"></div>
+        </div>
+        <span class="spark spark-one">✦</span><span class="spark spark-two">✦</span>
+      </div>
+      <h1>A little work in progress.</h1>
+      <p>I’m putting the finishing touches on my Conexus case study. Check back soon.</p>
+      <a href={home}>Back to portfolio</a>
+    </main>
+  </body>
+</html>
+<style is:global>
+  :root { font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #fff; background: #121212; color-scheme: dark; -webkit-font-smoothing: antialiased; }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  main { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 48px 24px; text-align: center; }
+  h1 { margin: 32px 0 16px; font-size: clamp(32px, 6vw, 56px); line-height: 1.1; font-weight: 600; letter-spacing: -.045em; }
+  p { max-width: 35ch; margin: 0; color: #c9c9c9; font-size: 18px; line-height: 1.6; }
+  a { margin-top: 32px; padding: 12px 20px; min-height: 48px; display: inline-flex; align-items: center; background: #90caf9; color: #121212; text-decoration: none; font-size: 16px; font-weight: 600; border-radius: 12px; }
+  a:hover { background: #b5ddfc; }
+  a:focus-visible { outline: 2px solid white; outline-offset: 5px; }
+  .construction { position: relative; width: 220px; height: 190px; }
+  .cone { position: absolute; bottom: 16px; left: 46px; width: 128px; height: 152px; transform-origin: center bottom; animation: wobble 3.4s ease-in-out infinite; }
+  .cone-body { position: absolute; bottom: 12px; left: 14px; width: 100px; height: 140px; clip-path: polygon(40% 0, 60% 0, 100% 100%, 0 100%); border-radius: 12px; background: linear-gradient(to bottom, #dbe470 0 33%, #f5f7d9 33% 46%, #dbe470 46% 66%, #f5f7d9 66% 79%, #dbe470 79%); }
+  .base { position: absolute; bottom: 0; width: 128px; height: 18px; border-radius: 9px; background: #b9c34b; }
+  .eyes { position: absolute; top: 73px; left: 34px; display: flex; gap: 16px; }
+  .eyes i { width: 7px; height: 9px; border-radius: 50%; background: #24271b; animation: blink 5s infinite; }
+  .smile { position: absolute; top: 86px; left: 44px; width: 13px; height: 8px; border: 2px solid #24271b; border-top: 0; border-radius: 0 0 10px 10px; }
+  .shadow { position: absolute; bottom: 8px; left: 44px; width: 132px; height: 14px; border-radius: 50%; background: rgb(0 0 0 / .4); filter: blur(5px); }
+  .spark { position: absolute; color: #37cdc7; animation: twinkle 3.4s ease-in-out infinite; }
+  .spark-one { left: 20px; top: 55px; font-size: 26px; }
+  .spark-two { right: 18px; top: 15px; font-size: 18px; animation-delay: .7s; }
+  @keyframes wobble { 0%, 60%, 100% { transform: rotate(0); } 20% { transform: rotate(-7deg) translateY(-5px); } 40% { transform: rotate(5deg); } }
+  @keyframes blink { 0%, 43%, 47%, 100% { transform: scaleY(1); } 45% { transform: scaleY(.15); } }
+  @keyframes twinkle { 0%, 100% { opacity: .4; transform: scale(.8); } 50% { opacity: 1; transform: scale(1.1); } }
+  @media (prefers-reduced-motion: reduce) { .cone, .eyes i, .spark { animation: none; } }
+</style>
